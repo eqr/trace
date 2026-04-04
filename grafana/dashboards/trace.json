@@ -19,7 +19,7 @@
           "label": "Service",
           "multi": true,
           "includeAll": true,
-          "allValue": ".*",
+          "allValue": ".+",
           "current": {
             "text": "All",
             "value": "$__all"
