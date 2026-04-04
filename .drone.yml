@@ -1,0 +1,21 @@
+kind: pipeline
+type: exec
+name: deploy-dashboard
+
+steps:
+  - name: deploy-grafana-dashboard
+    environment:
+      GRAFANA_API_KEY:
+        from_secret: GRAFANA_API_KEY
+    commands:
+      - |
+        curl -sf -X POST "https://grafana.enazarov.xyz/api/dashboards/db" \
+          -H "Authorization: Bearer $${GRAFANA_API_KEY}" \
+          -H "Content-Type: application/json" \
+          -d @grafana/dashboards/trace.json \
+          && echo "Dashboard deployed successfully" \
+          || echo "Dashboard deployment failed (non-fatal)"
+
+trigger:
+  branch:
+    - main

@@ -1,0 +1,223 @@
+{
+  "dashboard": {
+    "title": "Trace",
+    "uid": "trace-lookup",
+    "tags": ["trace", "loki", "tracing"],
+    "timezone": "browser",
+    "refresh": "30s",
+    "time": {
+      "from": "now-1h",
+      "to": "now"
+    },
+    "templating": {
+      "list": [
+        {
+          "name": "service",
+          "type": "query",
+          "datasource": "loki",
+          "query": "label_values(container)",
+          "label": "Service",
+          "multi": true,
+          "includeAll": true,
+          "allValue": ".*",
+          "current": {
+            "text": "All",
+            "value": "$__all"
+          },
+          "refresh": 2
+        },
+        {
+          "name": "trace_id",
+          "type": "textbox",
+          "label": "Trace ID",
+          "current": {
+            "text": "",
+            "value": ""
+          }
+        }
+      ]
+    },
+    "panels": [
+      {
+        "id": 1,
+        "title": "Trace Lookup",
+        "type": "logs",
+        "gridPos": { "x": 0, "y": 0, "w": 16, "h": 10 },
+        "datasource": "loki",
+        "targets": [
+          {
+            "expr": "{container=~\"$service\"} | json | trace_id=~\"$trace_id\"",
+            "refId": "A"
+          }
+        ],
+        "options": {
+          "showTime": true,
+          "showLabels": true,
+          "showCommonLabels": false,
+          "wrapLogMessage": true,
+          "prettifyLogMessage": false,
+          "enableLogDetails": true,
+          "sortOrder": "Ascending"
+        }
+      },
+      {
+        "id": 2,
+        "title": "Trace Timeline",
+        "type": "table",
+        "gridPos": { "x": 16, "y": 0, "w": 8, "h": 10 },
+        "datasource": "loki",
+        "targets": [
+          {
+            "expr": "{container=~\"$service\"} | json | trace_id=~\"$trace_id\" | line_format \"{{.container}} | {{.msg}}\"",
+            "refId": "A"
+          }
+        ],
+        "transformations": [
+          {
+            "id": "extractFields",
+            "options": {
+              "source": "labels",
+              "format": "auto"
+            }
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {},
+          "overrides": []
+        },
+        "options": {
+          "showHeader": true,
+          "sortBy": [{ "displayName": "Time", "desc": false }]
+        }
+      },
+      {
+        "id": 3,
+        "title": "Log Volume",
+        "type": "timeseries",
+        "gridPos": { "x": 0, "y": 10, "w": 12, "h": 6 },
+        "datasource": "loki",
+        "targets": [
+          {
+            "expr": "sum by (container) (rate({container=~\"$service\"} | json | trace_id!=\"\" [1m]))",
+            "legendFormat": "{{container}}",
+            "refId": "A"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "drawStyle": "line",
+              "lineInterpolation": "smooth",
+              "fillOpacity": 20,
+              "stacking": { "mode": "normal" }
+            }
+          }
+        },
+        "options": {
+          "tooltip": { "mode": "multi" },
+          "legend": { "displayMode": "table", "placement": "right" }
+        }
+      },
+      {
+        "id": 4,
+        "title": "Error Rate",
+        "type": "timeseries",
+        "gridPos": { "x": 12, "y": 10, "w": 12, "h": 6 },
+        "datasource": "loki",
+        "targets": [
+          {
+            "expr": "sum by (container) (rate({container=~\"$service\"} | json | trace_id!=\"\" | level=\"error\" [1m]))",
+            "legendFormat": "{{container}}",
+            "refId": "A"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "drawStyle": "line",
+              "lineInterpolation": "smooth",
+              "fillOpacity": 20
+            },
+            "color": { "mode": "palette-classic" }
+          }
+        },
+        "options": {
+          "tooltip": { "mode": "multi" },
+          "legend": { "displayMode": "table", "placement": "right" }
+        }
+      },
+      {
+        "id": 5,
+        "title": "Error Logs",
+        "type": "logs",
+        "gridPos": { "x": 0, "y": 16, "w": 24, "h": 8 },
+        "datasource": "loki",
+        "targets": [
+          {
+            "expr": "{container=~\"$service\"} | json | trace_id!=\"\" | level=\"error\"",
+            "refId": "A"
+          }
+        ],
+        "options": {
+          "showTime": true,
+          "showLabels": true,
+          "showCommonLabels": false,
+          "wrapLogMessage": true,
+          "prettifyLogMessage": false,
+          "enableLogDetails": true,
+          "sortOrder": "Descending"
+        }
+      },
+      {
+        "id": 6,
+        "title": "Traced Requests (per minute)",
+        "type": "timeseries",
+        "gridPos": { "x": 0, "y": 24, "w": 12, "h": 6 },
+        "datasource": "loki",
+        "targets": [
+          {
+            "expr": "sum(count_over_time({container=~\"$service\"} | json | trace_id!=\"\" [1m]))",
+            "legendFormat": "logs with trace_id",
+            "refId": "A"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "drawStyle": "line",
+              "lineInterpolation": "smooth",
+              "fillOpacity": 20
+            }
+          }
+        },
+        "options": {
+          "tooltip": { "mode": "multi" },
+          "legend": { "displayMode": "list", "placement": "bottom" }
+        }
+      },
+      {
+        "id": 7,
+        "title": "Service Breakdown",
+        "type": "piechart",
+        "gridPos": { "x": 12, "y": 24, "w": 12, "h": 6 },
+        "datasource": "loki",
+        "targets": [
+          {
+            "expr": "sum by (container) (count_over_time({container=~\"$service\"} | json | trace_id!=\"\" [1h]))",
+            "legendFormat": "{{container}}",
+            "refId": "A"
+          }
+        ],
+        "options": {
+          "legend": { "displayMode": "table", "placement": "right" },
+          "pieType": "donut",
+          "tooltip": { "mode": "multi" }
+        }
+      }
+    ],
+    "schemaVersion": 38,
+    "version": 1
+  },
+  "overwrite": true,
+  "folderUid": ""
+}
